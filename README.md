@@ -1,6 +1,6 @@
 # EXO Frontend Template
 
-A production-ready Next.js template for bootstrapping new client projects. Pre-configured with auth, RBAC, email editor, and common UI components so you can skip the boilerplate and start building features.
+A Next.js template with credentials authentication, role and permission based access, an email editor, and common UI components.
 
 **Demo:** https://frontend-exo-template.vercel.app/
 
@@ -10,8 +10,7 @@ A production-ready Next.js template for bootstrapping new client projects. Pre-c
 |-------|-----------|
 | Framework | Next.js 15 (Pages Router) |
 | UI | React 19, Tailwind CSS v4 |
-| Auth | NextAuth v4 (credentials, Google, Facebook, wallet) |
-| Web3 | wagmi v3, viem v2 |
+| Auth | NextAuth v4 with Nest credentials and effective grants |
 | Forms | react-hook-form |
 | Icons | @heroicons/react |
 | Toasts | Sonner |
@@ -49,11 +48,9 @@ Copy `.env.example` to `.env` and fill in:
 |----------|---------|
 | `NEXTAUTH_URL` | Base URL (default: `http://localhost:3000`) |
 | `NEXTAUTH_SECRET` | Secret for JWT signing |
-| `NEXT_PUBLIC_API` | Backend API base URL |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google OAuth client ID |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_SECRET` | Google OAuth secret |
-| `NEXT_PUBLIC_FACEBOOK_CLIENT_ID` | Facebook OAuth app ID |
-| `NEXT_PUBLIC_FACEBOOK_CLIENT_SECRET` | Facebook OAuth secret |
+| `API_BASE_URL` | Server-only Nest API base URL (default example: `http://127.0.0.1:5000`) |
+
+Use a unique `NEXTAUTH_SECRET` in each environment. Run this frontend with the matching backend auth contract.
 
 ## Branding a New Project
 
@@ -87,7 +84,7 @@ Then:
 
 ```
 components/
-  auth/           requireAuth, AuthGuard, Can (3-layer auth)
+  auth/           SSR and render-time access checks
   common/         Typography, Button, Avatar, Spinner, EmptyState, Tabs, Separator
   common/dropdown Dropdown menu
   common/tables/  SimpleTable, PaginatedTable
@@ -99,7 +96,6 @@ components/
 
 const/            Configuration files
   brand.ts        Client brand values (name, logo, colors)
-  auth.ts         NextAuth provider enum
   header.ts       Navbar options
   sideBarNavigation.tsx  Sidebar nav items
   routes.ts       Route constants
@@ -107,10 +103,11 @@ const/            Configuration files
   permissions.ts  Permission enum
 
 pages/            Next.js routes
-  auth/           Sign in, sign up, forgot/new password
+  auth/           Sign in and sign up
   settings/       User, roles, permissions CRUD
   email/          Content editor, templates
 
+auth/             Identity contract, session configuration, access rules
 hooks/            Custom React hooks
 interfaces/       TypeScript types
 utils/            Utility functions (logger, options filter, auth helpers)
@@ -124,17 +121,11 @@ docs/             Documentation
 
 ### Authentication & Authorization
 
-Three-layer auth system:
-
-1. **Server-side** — `requireAuth()` in `getServerSideProps` redirects unauthenticated users
-2. **Page-level** — `<AuthGuard>` wrapper hides entire pages
-3. **Component-level** — `<Can>` wrapper hides individual UI elements by role/permission
-
-Supports credentials, Google, Facebook, and wallet (MetaMask) login.
+Email and password authenticate against Nest. Server-rendered pages, navigation, and controls use the same access rules. Nest checks the account's current grants when handling each protected request.
 
 ### User Management
 
-Full CRUD for users, roles, and permissions with role-based access control. Screens at `/settings/user`, `/settings/roles`, `/settings/permissions`.
+Manage profiles and the roles and permissions catalogs at `/settings/user`, `/settings/roles`, and `/settings/permissions`. Administrators assign and remove roles independently from profile edits.
 
 ### Email Template Editor
 
@@ -149,14 +140,15 @@ Lexical-based rich text editor at `/email/contentEditor` for creating and editin
 | `npm run start` | Start production server |
 | `npm run lint` | Run ESLint |
 | `npm run lint:fix` | Run ESLint with auto-fix |
+| `npm run test:auth` | Run the auth specs against local fixtures |
 
 ### Testing
 
 ```bash
-npx cypress open
+npm run test:auth
 ```
 
-Select E2E testing and a browser to run the test suite.
+The command starts the local fixture and Next.js, then runs the Cypress auth specs. See the auth guide for the fixture accounts and API contract.
 
 ## Documentation
 

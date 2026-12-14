@@ -1,69 +1,32 @@
-# Auth Architecture
+# Authentication and access
 
-The frontend uses a 3-layer authorization system. Each layer serves a different purpose and can be used independently.
+EXO uses email and password to sign in. The NextAuth Credentials provider calls Nest from the server and validates the response before issuing an encrypted session cookie. The signup form sends the password the user chose and attempts sign-in after registration succeeds. Google, Facebook, wallet sign-in, and password recovery require working backend contracts before they can be enabled.
 
-## Layers
+## Frontend and API contract
 
-### 1. Server-side guard — `requireAuth()`
+- `POST /auth/signup` accepts `email`, `password`, `name`, `username`, and optional `image`. New accounts have no privileged grants. The server hashes passwords and applies the length limits.
+- `POST /auth/login` returns HTTP 200 with `{ status: 200, data }`. The data contains `id` (a positive number), `email`, `name`, `image` (which may be empty), `roles`, `permissions`, `accessToken`, and `accessTokenExpiresAt` (Unix milliseconds).
+- `GET /auth/me` returns the same identity fields from current database assignments. Its response omits the token and expiry fields.
+- The browser session contains the account fields, effective grants, and expiry. The bearer stays inside the encrypted cookie and is read by the Next.js server when calling Nest through the allowlisted `/api/backend` routes.
+- Frontend and backend should be released together. Configure the frontend's server-only `API_BASE_URL`, a public `NEXTAUTH_URL`, and a unique `NEXTAUTH_SECRET`. Configure a separate `JWT_SECRET` in Nest. Rotate any previously used secrets that appeared in a tracked environment example.
 
-**File:** `components/auth/requireAuth.ts`
+## Access rules
 
-Pure function called inside `getServerSideProps`. Returns a `Redirect` object if unauthorized, or `undefined` if allowed. Runs before the page renders — no flash of unauthorized content.
+Add application page rules in `auth/accessPolicy.ts`. `withPageAccess` reads the session with `getServerSession`, passes it to the app, and redirects before rendering a protected page. Sidebar links use the same rule. `<AuthGuard>` checks current claims when the page is mounted, and `<Can>` uses those claims to show an individual control. Pass only allowed actions into `SimpleTable`.
 
-```tsx
-import { requireAuth } from 'components/auth/requireAuth';
+The shared predicate accepts role and permission conditions. Set `match: 'all'` when every condition is required, as with viewing and editing an existing email template.
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getSession(context);
-  const redirect = requireAuth({
-    session,
-    allowedRoles: [RolesEnum.ADMIN],
-    redirectTo: AppRoutes.HOME,
-  });
-  if (redirect) return { redirect };
-  return { props: {} };
-};
-```
+| Account | Default access |
+| --- | --- |
+| Admin | All settings and email template operations, including role assignments and catalog changes |
+| Moderator | Read users, roles, permissions, and email templates |
+| User or newly registered account | Dashboard, with additional access only through assigned grants |
+| Account with `user:management:view` alone | Users link and page, with read-only controls |
 
-### 2. Page-level guard — `<AuthGuard>`
+Direct grants are scoped to the resource and action. Catalog edits and role changes require an administrator. Delegated user editors and deleters cannot modify administrator profiles. Profile updates preserve assigned roles and direct grants. Role changes use numeric role IDs and add or remove one assignment per request.
 
-**File:** `components/auth/AuthGuard.tsx`
+Nest reads current assignments for each protected request. The frontend refreshes grants on server page loads, tab focus, and every 30 seconds while signed in. A 401 ends the session and returns the user to sign-in with a safe internal destination. A 403 shows the denied page and keeps the session. The NextAuth session expires at the backend token deadline. Users sign in again after expiry.
 
-Client-side component that wraps page content. Useful for pages that don't use `getServerSideProps` (static pages, client-only routes). Redirects unauthorized users via `next/router`.
+## Verification
 
-```tsx
-<AuthGuard allowedRoles={[RolesEnum.ADMIN]}>
-  <AdminPage />
-</AuthGuard>
-```
-
-### 3. Component-level wrapper — `<Can>`
-
-**File:** `components/auth/Can.tsx`
-
-Conditionally renders children based on the current user's roles/permissions. Use it to hide individual UI elements (buttons, sections) from users who shouldn't see them.
-
-```tsx
-<Can allowedPermissions={[PermissionsEnum.USER_MANAGEMENT_DELETE]}>
-  <DeleteButton />
-</Can>
-```
-
-Supports a `fallback` prop for rendering alternative content:
-
-```tsx
-<Can allowedRoles={[RolesEnum.ADMIN]} fallback={<ReadOnlyView />}>
-  <AdminControls />
-</Can>
-```
-
-## What changed in 2026
-
-- **Removed** `authUtils` singleton (`utils/auth.ts`) — it required manual session initialization and was error-prone.
-- **Removed** HOC wrappers (`withAuthorization`, `withAuthorizationServerSide`, `withAuthorizationComponent`) — they were async, hard to compose, and never worked reliably.
-- **Removed** `const/session.ts` — `next-auth/react` already exports session status strings.
-- **Added** `requireAuth()` — sync pure function, no class, no global state.
-- **Added** `<AuthGuard>` — reads session directly via `useSession()`, no global setup.
-- **Added** `<Can>` — same approach, component-level granularity.
-
-All three layers read user roles/permissions directly from `useSession()` or the server-side `getSession()` result. No intermediate state, no initialization step.
+`npm run test:auth` starts Next.js on loopback port 3100 and an isolated HTTP fixture, then runs the credentials and access specs in Cypress. Install the Cypress binary with `npx cypress install` if needed. The fixture serves admin, moderator, user, and direct-grant accounts and covers successful sign-in, signup, signed-out failures, live UI changes, and the 401/403 distinction. The backend's `npm run test:e2e` covers live grants, assignment changes, and expiry against a local PostgreSQL database.

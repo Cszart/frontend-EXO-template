@@ -1,0 +1,58 @@
+{
+  "password": "exo fixture passphrase",
+  "admin": {
+    "id": 1,
+    "email": "admin@example.test",
+    "name": "Fixture Admin",
+    "image": "",
+    "roles": [
+      "admin"
+    ],
+    "permissions": [
+      "user:management:view",
+      "user:management:create",
+      "user:management:edit",
+      "user:management:delete",
+      "role:management:view",
+      "permission:management:view",
+      "email:templates:view",
+      "email:templates:create",
+      "email:templates:edit"
+    ]
+  },
+  "moderator": {
+    "id": 2,
+    "email": "moderator@example.test",
+    "name": "Fixture Moderator",
+    "image": "",
+    "roles": [
+      "moderator"
+    ],
+    "permissions": [
+      "user:management:view",
+      "role:management:view",
+      "permission:management:view",
+      "email:templates:view"
+    ]
+  },
+  "user": {
+    "id": 3,
+    "email": "member@example.test",
+    "name": "Fixture Member",
+    "image": "",
+    "roles": [
+      "user"
+    ],
+    "permissions": []
+  },
+  "viewer": {
+    "id": 4,
+    "email": "viewer@example.test",
+    "name": "Fixture Viewer",
+    "image": "",
+    "roles": [],
+    "permissions": [
+      "user:management:view"
+    ]
+  }
+}

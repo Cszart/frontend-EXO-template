@@ -8,6 +8,7 @@
 		"start": "next start",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
+		"test:auth": "node cypress/run-auth.mjs",
 		"prepare": "husky"
 	},
 	"lint-staged": {

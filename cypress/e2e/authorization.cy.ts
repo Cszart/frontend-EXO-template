@@ -1,48 +1,100 @@
-describe('Authorization test', () => {
-	it('Deberia redireccionar a un usuario sin autenticar a /auth/signin', () => {
-		// Ensure a clean, unauthenticated state
-		cy.clearCookies();
+import fixtures from '../fixtures/auth-accounts.json';
 
-		cy.visit('/'); // Or any other protected route
+function signIn(email: string, path = '/auth/signin'): void {
+	cy.visit(path);
+	cy.get('[data-cy="email"]').type(email);
+	cy.get('[data-cy="password"]').type(fixtures.password, { log: false });
+	cy.get('[data-cy="signin"]').click();
+}
 
-		cy.location('pathname').should('eq', '/auth/signin', {
-			retries: {
-				runMode: 'until',
-				delay: 2000,
-				maxRetries: 5,
-				onRetry: (err: any) => {
-					console.log('Retrying URL assertion...', err);
-				},
-			},
-		});
+describe('Page and action access', () => {
+	it('preserves the original destination after sign-in', () => {
+		signIn(fixtures.viewer.email, '/settings/user');
+		cy.location('pathname').should('eq', '/settings/user');
+		cy.contains('Users Management').should('be.visible');
+		cy.request('/api/auth/session')
+			.its('body.user.email')
+			.should('eq', fixtures.viewer.email);
 	});
 
-	it('Deberia redireccionar a un usuario sin autorizacion al HomePage ', () => {
-		// Ensure a clean, unauthenticated state
-		cy.clearCookies();
+	it('shows the same resources in navigation and page access for a direct grant', () => {
+		signIn(fixtures.viewer.email);
+		cy.location('pathname').should('eq', '/');
+		cy.get('[data-cy="homePage-sidebar-option-settings"]').click();
+		cy.get('[data-cy="homePage-sidebar-option-users"]').should('be.visible');
+		cy.get('[data-cy="homePage-sidebar-option-roles"]').should('not.exist');
+		cy.get('[data-cy="homePage-sidebar-option-permissions"]').should(
+			'not.exist'
+		);
+		cy.get('[data-cy="homePage-sidebar-option-users"]').click();
+		cy.get('[data-cy="users-table"]').should(
+			'contain.text',
+			fixtures.user.name
+		);
+		cy.contains('button', 'Create a User').should('not.exist');
+		cy.get('button[aria-label="Row actions"]').should('not.exist');
+	});
 
-		cy.visit('/auth/signin');
+	it('shows row actions for authorized accounts and updates them as the session changes', () => {
+		cy.clock(Date.now(), ['setInterval', 'clearInterval']);
+		signIn(fixtures.admin.email, '/settings/user');
+		cy.location('pathname').should('eq', '/settings/user');
+		cy.get('button[aria-label="Row actions"]').click();
+		cy.contains('button', /^Edit$/).should('be.visible');
+		cy.contains('button', /^Delete$/).should('be.visible');
 
-		cy.get('[data-cy="email"]').type('user@user.com'); // Use credentials for unauthorized user
-		cy.get('[data-cy="password"]').type('123');
-		cy.get('[data-cy="signin"]').click();
+		cy.intercept('GET', '/api/auth/session', {
+			user: {
+				...fixtures.admin,
+				roles: [],
+				permissions: ['user:management:view'],
+			},
+			expires: new Date(Date.now() + 60_000).toISOString(),
+		}).as('changedSession');
+		cy.tick(31_000);
+		cy.wait('@changedSession');
+		cy.get('button[aria-label="Row actions"]').should('not.exist');
+		cy.contains('button', 'Create a User').should('not.exist');
+		cy.location('pathname').should('eq', '/settings/user');
+	});
 
-		cy.wait(1000);
+	it('keeps a moderator in read-only mode', () => {
+		signIn(fixtures.moderator.email, '/settings/user');
+		cy.location('pathname').should('eq', '/settings/user');
+		cy.get('[data-cy="users-table"]').should(
+			'contain.text',
+			fixtures.user.name
+		);
+		cy.get('button[aria-label="Row actions"]').should('not.exist');
+	});
 
-		cy.url().should('include', '/'); // Check for successful login
+	it('uses the denied page for a signed-in account without the route grant', () => {
+		signIn(fixtures.user.email, '/settings/permissions');
+		cy.location('pathname').should('eq', '/not_authorized');
+		cy.contains('h1', 'Access denied').should('be.visible');
+		cy.request({ url: '/api/backend/permissions', failOnStatusCode: false })
+			.its('status')
+			.should('eq', 403);
+	});
 
-		cy.visit('/settings/permissions').then(() => {
-			// Use Cypress's built-in retry mechanism with clear assertions
-			cy.location('pathname').should('eq', '/', {
-				retries: {
-					runMode: 'until',
-					delay: 2000,
-					maxRetries: 5,
-					onRetry: (err: any) => {
-						console.log('Retrying URL assertion...', err);
-					},
-				},
-			});
+	it('sends a revoked session back to sign-in after a protected request returns 401', () => {
+		signIn('revoked@example.test', '/settings/user');
+		cy.location('pathname').should('eq', '/auth/signin');
+		cy.location('search').should('contain', 'expired=1');
+		cy.request('/api/auth/session')
+			.its('body')
+			.should('not.have.property', 'user');
+	});
+
+	it('keeps the session when a protected action returns 403', () => {
+		cy.intercept('GET', '/api/backend/users', {
+			statusCode: 403,
+			body: { status: 403 },
 		});
+		signIn(fixtures.admin.email, '/settings/user');
+		cy.location('pathname').should('eq', '/not_authorized');
+		cy.request('/api/auth/session')
+			.its('body.user.email')
+			.should('eq', fixtures.admin.email);
 	});
 });
