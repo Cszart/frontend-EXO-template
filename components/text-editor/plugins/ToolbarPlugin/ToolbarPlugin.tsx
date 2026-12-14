@@ -803,9 +803,7 @@ export default function ToolbarPlugin({
 				setIsEditable(editable);
 			}),
 			activeEditor.registerUpdateListener(({ editorState }) => {
-				editorState.read(() => {
-					$updateToolbar();
-				});
+				editorState.read($updateToolbar, { editor: activeEditor });
 			}),
 			activeEditor.registerCommand<boolean>(
 				CAN_UNDO_COMMAND,

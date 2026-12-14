@@ -88,13 +88,20 @@ describe('Page and action access', () => {
 		cy.contains('button', /^Edit$/).click();
 		cy.location('pathname').should('eq', '/email/editTemplate');
 		cy.contains('Welcome email').should('be.visible');
-		cy.contains('button', 'Save changes').should('be.visible');
+		cy.get('[contenteditable="true"]').should(
+			'contain.text',
+			'Thanks for joining.'
+		);
+		cy.contains('button', 'Save changes').should('be.enabled').click();
+		cy.contains('[role="dialog"]', 'Template name').should('be.visible');
 	});
 
 	it('opens the new template editor with a create grant alone', () => {
 		signIn(fixtures.emailCreator.email, '/email/contentEditor');
 		cy.location('pathname').should('eq', '/email/contentEditor');
-		cy.contains('button', 'Save changes').should('be.visible');
+		cy.get('[contenteditable="true"]').type('A new email template.');
+		cy.contains('button', 'Save changes').should('be.enabled').click();
+		cy.contains('[role="dialog"]', 'Template name').should('be.visible');
 		cy.visit('/email/templatesList');
 		cy.location('pathname').should('eq', '/not_authorized');
 	});
