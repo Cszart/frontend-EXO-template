@@ -54,5 +54,29 @@
     "permissions": [
       "user:management:view"
     ]
+  },
+  "emailEditOnly": {
+    "id": 5,
+    "email": "email-edit-only@example.test",
+    "name": "Fixture Edit Only",
+    "image": "",
+    "roles": [],
+    "permissions": ["email:templates:edit"]
+  },
+  "emailEditor": {
+    "id": 6,
+    "email": "email-editor@example.test",
+    "name": "Fixture Email Editor",
+    "image": "",
+    "roles": [],
+    "permissions": ["email:templates:view", "email:templates:edit"]
+  },
+  "emailCreator": {
+    "id": 7,
+    "email": "email-creator@example.test",
+    "name": "Fixture Email Creator",
+    "image": "",
+    "roles": [],
+    "permissions": ["email:templates:create"]
   }
 }

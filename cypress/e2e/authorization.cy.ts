@@ -68,6 +68,37 @@ describe('Page and action access', () => {
 		cy.get('button[aria-label="Row actions"]').should('not.exist');
 	});
 
+	it('lists email templates for a view grant and withholds editing', () => {
+		signIn(fixtures.moderator.email, '/email/templatesList');
+		cy.contains('td', 'Welcome email').should('be.visible');
+		cy.get('button[aria-label="Row actions"]').should('not.exist');
+		cy.visit('/email/editTemplate?id=1');
+		cy.location('pathname').should('eq', '/not_authorized');
+	});
+
+	it('requires a view grant even when the account has an edit grant', () => {
+		signIn(fixtures.emailEditOnly.email, '/email/editTemplate?id=1');
+		cy.location('pathname').should('eq', '/not_authorized');
+	});
+
+	it('opens the existing template editor with view and edit grants', () => {
+		signIn(fixtures.emailEditor.email, '/email/templatesList');
+		cy.contains('td', 'Welcome email').should('be.visible');
+		cy.get('button[aria-label="Row actions"]').click();
+		cy.contains('button', /^Edit$/).click();
+		cy.location('pathname').should('eq', '/email/editTemplate');
+		cy.contains('Welcome email').should('be.visible');
+		cy.contains('button', 'Save changes').should('be.visible');
+	});
+
+	it('opens the new template editor with a create grant alone', () => {
+		signIn(fixtures.emailCreator.email, '/email/contentEditor');
+		cy.location('pathname').should('eq', '/email/contentEditor');
+		cy.contains('button', 'Save changes').should('be.visible');
+		cy.visit('/email/templatesList');
+		cy.location('pathname').should('eq', '/not_authorized');
+	});
+
 	it('uses the denied page for a signed-in account without the route grant', () => {
 		signIn(fixtures.user.email, '/settings/permissions');
 		cy.location('pathname').should('eq', '/not_authorized');

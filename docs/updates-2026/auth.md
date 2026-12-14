@@ -15,6 +15,8 @@ Add application page rules in `auth/accessPolicy.ts`. `withPageAccess` reads the
 
 The shared predicate accepts role and permission conditions. Set `match: 'all'` when every condition is required, as with viewing and editing an existing email template.
 
+The email templates list requires view access. Opening an existing template in the editor and saving changes both require view and edit access. The new template editor requires only create access.
+
 | Account | Default access |
 | --- | --- |
 | Admin | All settings and email template operations, including role assignments and catalog changes |
@@ -34,4 +36,4 @@ Nest reads current assignments for each protected request. The frontend refreshe
 
 ## Verification
 
-`npm run test:auth` starts Next.js on loopback port 3100 and an isolated HTTP fixture, then runs the credentials and access specs in Cypress. Install the Cypress binary with `npx cypress install` if needed. The fixture serves admin, moderator, user, and direct-grant accounts and covers successful sign-in, signup, signed-out failures, live UI changes, and the 401/403 distinction. The backend's `npm run test:e2e` covers live grants, assignment changes, and expiry against a local PostgreSQL database.
+`npm run test:auth` starts Next.js on loopback port 3100 and an isolated HTTP fixture, then runs the credentials and access specs in Cypress. Install the Cypress binary with `npx cypress install` if needed. The fixture serves admin, moderator, user, and direct-grant accounts and covers successful sign-in, signup, signed-out failures, live UI changes, email editor grants, and the 401/403 distinction. The backend's `npm run test:e2e` covers live grants, profile protection, write validation, assignment changes, and expiry against a local PostgreSQL database.

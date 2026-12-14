@@ -9,6 +9,15 @@ const fixtures = JSON.parse(
 	)
 );
 
+const emailTemplate = {
+	id: 1,
+	uuid: '3289ad99-d231-474a-9329-699a99ba4677',
+	name: 'Welcome email',
+	content: '<p>Thanks for joining.</p>',
+	createdAt: '2026-01-01T00:00:00.000Z',
+	modifiedAt: '2026-01-01T00:00:00.000Z',
+};
+
 function send(response, status, data = null) {
 	response.writeHead(status, { 'Content-Type': 'application/json' });
 	response.end(JSON.stringify({ status, data }));
@@ -22,20 +31,19 @@ async function readBody(request) {
 
 export async function startAuthStub() {
 	const { password, ...identities } = fixtures;
+	const fixtureAccounts = Object.values(identities);
 	const accounts = new Map(
-		Object.values(identities).map((identity) => [
-			identity.email,
-			{ identity, password },
-		])
+		fixtureAccounts.map((identity) => [identity.email, { identity, password }])
 	);
 	const sessions = new Map();
-	let nextId = 5;
+	let nextId = Math.max(...fixtureAccounts.map(({ id }) => id)) + 1;
 	let tokenSequence = 0;
 	const grants = {
 		'/users': 'user:management:view',
 		'/roles': 'role:management:view',
 		'/permissions': 'permission:management:view',
 		'/email-templates': 'email:templates:view',
+		[`/email-templates/${emailTemplate.id}`]: 'email:templates:view',
 	};
 
 	const server = createServer(async (request, response) => {
@@ -107,6 +115,11 @@ export async function startAuthStub() {
 			}
 			if (!session.identity.permissions.includes(grants[path]))
 				return send(response, 403);
+
+			if (path === '/email-templates')
+				return send(response, 200, [emailTemplate]);
+			if (path === `/email-templates/${emailTemplate.id}`)
+				return send(response, 200, emailTemplate);
 
 			return send(
 				response,
