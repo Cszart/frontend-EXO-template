@@ -3,6 +3,8 @@ import axiosClient from './axiosClientConfig';
 import { HttpResponse } from 'interfaces/httpClient';
 import { RoleI } from 'interfaces';
 
+type RoleInput = Pick<RoleI, 'role'>;
+
 /**
  * This class should hold all the routes to the endpoints that are
  * related to roles handling inside the app.
@@ -21,11 +23,14 @@ class RolesService {
 		return this.client.get(`/roles/${id}`);
 	}
 
-	async create(data: Partial<RoleI>): Promise<HttpResponse<RoleI>> {
+	async create(data: RoleInput): Promise<HttpResponse<RoleI>> {
 		return this.client.post('/roles', data);
 	}
 
-	async update(id: number, data: Partial<RoleI>): Promise<HttpResponse<RoleI>> {
+	async update(
+		id: number,
+		data: Partial<RoleInput>
+	): Promise<HttpResponse<RoleI>> {
 		return this.client.put(`/roles/${id}`, data);
 	}
 

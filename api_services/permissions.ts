@@ -3,6 +3,11 @@ import axiosClient from './axiosClientConfig';
 import { HttpResponse } from 'interfaces/httpClient';
 import { PermissionI } from 'interfaces';
 
+type PermissionInput = Pick<
+	PermissionI,
+	'category' | 'subCategory' | 'permission'
+>;
+
 /**
  * This class should hold all the routes to the endpoints that are
  * related to permissions handling inside the app.
@@ -21,13 +26,13 @@ class PermissionsService {
 		return this.client.get(`/permissions/${id}`);
 	}
 
-	async create(data: Partial<PermissionI>): Promise<HttpResponse<PermissionI>> {
+	async create(data: PermissionInput): Promise<HttpResponse<PermissionI>> {
 		return this.client.post('/permissions', data);
 	}
 
 	async update(
 		id: number,
-		data: Partial<PermissionI>
+		data: Partial<PermissionInput>
 	): Promise<HttpResponse<PermissionI>> {
 		return this.client.put(`/permissions/${id}`, data);
 	}

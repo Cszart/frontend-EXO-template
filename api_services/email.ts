@@ -2,6 +2,8 @@ import { AxiosInstance } from 'axios';
 import { EmailTemplateI, HttpResponse } from 'interfaces';
 import axiosClient from './axiosClientConfig';
 
+type EmailTemplateInput = Pick<EmailTemplateI, 'name' | 'content'>;
+
 /**
  * This class should hold all the routes to the endpoints that are
  * related to email templates handling.
@@ -21,14 +23,14 @@ class EmailService {
 	}
 
 	async createTemplate(
-		emailTemplateData: Partial<EmailTemplateI>
+		emailTemplateData: EmailTemplateInput
 	): Promise<HttpResponse<EmailTemplateI>> {
 		return this.client.post('/email-templates', emailTemplateData);
 	}
 
 	async updateTemplate(
 		id: number,
-		updatedTemplateData: Partial<EmailTemplateI>
+		updatedTemplateData: Partial<EmailTemplateInput>
 	): Promise<HttpResponse<EmailTemplateI>> {
 		return this.client.put(`/email-templates/${id}`, updatedTemplateData);
 	}
