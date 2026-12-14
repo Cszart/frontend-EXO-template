@@ -4,6 +4,10 @@ Reference for all identified improvements. Organized by priority so each session
 
 Items marked with a checkbox `[ ]` are pending. Mark them `[x]` when done.
 
+## Current checkpoint
+
+Credentials, signup, session expiry, and shared page and action access rules are implemented and verified locally. Read the [auth guide](auth.md) for the contract, checks, and pending rollout. Use the items below for the remaining frontend cleanup.
+
 ---
 
 ## P0 — Brand Centralization
@@ -78,11 +82,11 @@ But most components use raw Tailwind colors (`text-gray-800`, `text-blue-500`, `
 
 **Scope:** Typography, PaginationBar, Tables, Dropdown, EmptyState, Spinner, and most screen components.
 
-### [x] Mutation bug in `utils/options.ts` — done (uses `.reduce()` now)
+### [x] Navigation filtering mutates its input
 
 **File:** `utils/options.ts` — `filterNavigationOptionsByRolesOrPermissions`
 
-Previously mutated `option.subOptions` in-place via `.filter()`. Now uses `.reduce()` to build new objects without mutation.
+The filter builds a new list and applies the same page access rules to navigation links.
 
 ### [x] PaginatedTable has hardcoded total pages — done (computes dynamically or accepts prop)
 
@@ -118,14 +122,9 @@ Previously extended `React.Component<{}, {}>`. Now a plain utility class with no
 
 ## P2 — Cleanup & Polish
 
-### [ ] Console.log / console.error in production code
+### [x] Ad hoc logging in settings and the email editor
 
-Several screen components have `console.log` or `console.error` calls that should go through `Logger` or be removed:
-
-- `components/screens/settings/user.tsx`
-- `components/screens/settings/roles.tsx`
-- `components/screens/settings/permissions.tsx`
-- `components/screens/email/contentEditor.tsx`
+The users, roles, permissions, and email editor screens surface failures in the UI.
 
 ### [ ] Loose `any` types
 
@@ -153,7 +152,7 @@ Screen components (in `components/screens/`) mix data fetching, state management
 
 These changes are done and documented separately:
 
-- [x] Auth refactor — 3-layer system (`requireAuth`, `AuthGuard`, `Can`) → `docs/updates-2026/auth.md`
+- [x] Credentials, session lifecycle, and shared access policy → [auth guide](auth.md)
 - [x] Icon simplification — removed `Icon` component, using Heroicons directly → `docs/updates-2026/icons-and-toast.md`
 - [x] Toast notifications — replaced all 22 `alert()` calls with Sonner → `docs/updates-2026/icons-and-toast.md`
 - [x] Package updates — all dependencies updated to latest
@@ -190,9 +189,9 @@ Quick lookup for files mentioned in this guide:
 | `components/common/tables/paginatedTable.tsx` | Table with hardcoded totalPages |
 | `components/common/emptyState/emptyState.tsx` | Empty state with hardcoded image |
 | `components/common/avatar/avatar.tsx` | Avatar with hardcoded default |
-| `components/screens/settings/user.tsx` | User settings (Pinterest URL) |
-| `components/screens/auth/signup.tsx` | Sign up (Pinterest URL) |
-| `utils/options.ts` | Navigation filter (mutation bug) |
-| `utils/logger.ts` | Logger (extends React.Component) |
+| `components/screens/settings/user.tsx` | User profiles and role assignments |
+| `components/screens/auth/signup.tsx` | Credentials signup |
+| `utils/options.ts` | Navigation filtering |
+| `utils/logger.ts` | Logger utility |
 | `pages/_app.tsx` | App entry with Toaster |
 | `pages/_document.tsx` | HTML head / meta tags |

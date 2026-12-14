@@ -8,7 +8,6 @@ EXO uses email and password to sign in. The NextAuth Credentials provider calls 
 - `POST /auth/login` returns HTTP 200 with `{ status: 200, data }`. The data contains `id` (a positive number), `email`, `name`, `image` (which may be empty), `roles`, `permissions`, `accessToken`, and `accessTokenExpiresAt` (Unix milliseconds).
 - `GET /auth/me` returns the same identity fields from current database assignments. Its response omits the token and expiry fields.
 - The browser session contains the account fields, effective grants, and expiry. The bearer stays inside the encrypted cookie and is read by the Next.js server when calling Nest through the allowlisted `/api/backend` routes.
-- Frontend and backend should be released together. Configure the frontend's server-only `API_BASE_URL`, a public `NEXTAUTH_URL`, and a unique `NEXTAUTH_SECRET`. Configure a separate `JWT_SECRET` in Nest. Rotate any previously used secrets that appeared in a tracked environment example.
 
 ## Access rules
 
@@ -26,6 +25,12 @@ The shared predicate accepts role and permission conditions. Set `match: 'all'` 
 Direct grants are scoped to the resource and action. Catalog edits and role changes require an administrator. Delegated user editors and deleters cannot modify administrator profiles. Profile updates preserve assigned roles and direct grants. Role changes use numeric role IDs and add or remove one assignment per request.
 
 Nest reads current assignments for each protected request. The frontend refreshes grants on server page loads, tab focus, and every 30 seconds while signed in. A 401 ends the session and returns the user to sign-in with a safe internal destination. A 403 shows the denied page and keeps the session. The NextAuth session expires at the backend token deadline. Users sign in again after expiry.
+
+## Rollout
+
+1. Configure the frontend's server-only `API_BASE_URL` in place of `NEXT_PUBLIC_API`, set `NEXTAUTH_URL` to the frontend's public URL, and use a unique `NEXTAUTH_SECRET`. Set a separate `JWT_SECRET` in Nest. Rotate any in-use secrets that previously appeared in a tracked environment example.
+2. Release matching frontend and backend revisions together. The frontend depends on the login response's expiry and the `GET /auth/me` endpoint.
+3. In the target environment, verify sign-in with an authorized account, a signed-in denial that preserves the session, and sign-out. Local verification is complete. These checks are pending in the deployed environment.
 
 ## Verification
 
