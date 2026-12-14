@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- npm invokes this CommonJS entry point.
 const { execSync } = require('child_process');
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
