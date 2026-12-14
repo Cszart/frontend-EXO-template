@@ -35,7 +35,7 @@ export interface SimpleTableProps<T> {
 	rows?: T[];
 
 	/**
-	 * Actions specified here will be added to the Actions menu
+	 * Actions the current user may see for this row.
 	 */
 	rowActions?: (instance: T) => RowOptions<T>[];
 

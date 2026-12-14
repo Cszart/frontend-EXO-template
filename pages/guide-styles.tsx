@@ -12,7 +12,6 @@ import SimpleTable from 'components/common/tables/simpleTable';
 import { InputText, InputEmail, InputList } from 'components/form';
 import InputPassword from 'components/form/input-password/input-password';
 import { Layout } from 'components/layout';
-import { UserI } from 'interfaces';
 import { useForm } from 'react-hook-form';
 import { HomeIcon, PencilSquareIcon } from '@heroicons/react/20/solid';
 import { toast } from 'sonner';
@@ -77,6 +76,8 @@ const DummyUsersData = [
 		accessToken: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3Mi...Ix-E',
 	},
 ];
+
+type ExampleUser = (typeof DummyUsersData)[number];
 
 const GuideStyles = (): JSX.Element => {
 	const { register } = useForm({ mode: 'onChange' });
@@ -306,7 +307,7 @@ const GuideStyles = (): JSX.Element => {
 				<div className="flex flex-col gap-2 justify-center align-center w-full h-auto">
 					<Typography type="headline-4" text="Simple Table" />
 					<Typography type="caption-3" text="Static array" />
-					<SimpleTable<UserI>
+					<SimpleTable<ExampleUser>
 						columns={[
 							{
 								header: 'Name',
@@ -345,7 +346,7 @@ const GuideStyles = (): JSX.Element => {
 								),
 							},
 						]}
-						rows={DummyUsersData as UserI[]}
+						rows={DummyUsersData}
 						rowActions={() => [
 							{
 								label: 'Edit',
@@ -361,7 +362,7 @@ const GuideStyles = (): JSX.Element => {
 				<div className="flex flex-col gap-2 justify-center align-center w-full h-auto">
 					<Typography type="headline-4" text="Paginated Table" />
 					<Typography type="caption-3" text="Static array" />
-					<PaginatedTable<UserI>
+					<PaginatedTable<ExampleUser>
 						page={1}
 						pageSize={DummyUsersData.length}
 						columns={[
@@ -390,8 +391,8 @@ const GuideStyles = (): JSX.Element => {
 								content: (instance) => <>{instance.permissions.join(', ')}</>,
 							},
 						]}
-						rows={DummyUsersData as UserI[]}
-						rowActions={(instance: UserI) => {
+						rows={DummyUsersData}
+						rowActions={(instance) => {
 							return [
 								{
 									label: 'Action 1',

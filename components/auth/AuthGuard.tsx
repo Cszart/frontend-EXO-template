@@ -1,74 +1,35 @@
+import { useEffect } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
 import AppRoutes from 'const/routes';
+import { canAccess, type AccessRule } from 'auth/accessPolicy';
+import { signInDestination } from 'auth/returnTo';
 
-interface AuthGuardProps {
-	allowedPermissions?: string[];
-	allowedRoles?: string[];
+interface AuthGuardProps extends AccessRule {
 	redirectTo?: string;
-	children: React.ReactNode;
+	children: ReactNode;
 }
 
-/**
- * Client-side page-level guard.
- *
- * Wrap page content with this component to restrict access based on roles/permissions.
- * If the user is unauthenticated or unauthorized, they are redirected.
- *
- * @example
- * ```tsx
- * <AuthGuard allowedRoles={[RolesEnum.ADMIN]}>
- *   <AdminPage />
- * </AuthGuard>
- * ```
- */
-export const AuthGuard: React.FC<AuthGuardProps> = ({
-	allowedPermissions,
-	allowedRoles,
+export function AuthGuard({
 	redirectTo,
 	children,
-}) => {
+	...rule
+}: AuthGuardProps): JSX.Element | null {
 	const { data: session, status } = useSession();
 	const router = useRouter();
-	const [authorized, setAuthorized] = useState(false);
+	const allowed = canAccess(session?.user, rule);
+	const destination =
+		status === 'loading' || allowed
+			? undefined
+			: (redirectTo ??
+				(session?.user
+					? AppRoutes.NOT_AUTHORIZED
+					: signInDestination(router.asPath, 'expired')));
 
 	useEffect(() => {
-		if (status === 'loading') return;
+		if (destination) void router.replace(destination);
+	}, [destination, router]);
 
-		// Not logged in
-		if (status === 'unauthenticated' || !session?.user) {
-			router.push(redirectTo ?? AppRoutes.AUTH_SIGN_IN);
-			return;
-		}
-
-		const userRoles: string[] = session.user.roles ?? [];
-		const userPermissions: string[] = session.user.permissions ?? [];
-
-		// No restrictions — allow
-		if (
-			(!allowedRoles || allowedRoles.length === 0) &&
-			(!allowedPermissions || allowedPermissions.length === 0)
-		) {
-			setAuthorized(true);
-			return;
-		}
-
-		const hasRole = allowedRoles?.some((role) => userRoles.includes(role));
-		const hasPermission = allowedPermissions?.some((perm) =>
-			userPermissions.includes(perm)
-		);
-
-		if (hasRole || hasPermission) {
-			setAuthorized(true);
-		} else {
-			router.push(redirectTo ?? AppRoutes.NOT_AUTHORIZED);
-		}
-	}, [status, session, allowedRoles, allowedPermissions, redirectTo, router]);
-
-	if (status === 'loading' || !authorized) {
-		return null;
-	}
-
-	return <>{children}</>;
-};
+	return allowed ? <>{children}</> : null;
+}

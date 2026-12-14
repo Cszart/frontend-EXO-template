@@ -1,8 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
-import { NavigationOptions, Option } from 'interfaces';
+import { NavigationOptions } from 'interfaces';
 import { Dropdown } from 'components/common/dropdown';
 import { Avatar, Typography } from 'components/common';
 import { buildHeaderUserProfileOptions } from 'utils';
@@ -38,19 +38,10 @@ const HeaderNavbar: React.FC<HeaderNavbarProps & CypressI> = ({
 	setShowSidebar,
 }) => {
 	const session = useSession();
-	const [userProfileOptions, setUserProfileOptions] = useState<Option[]>([]);
-
-	// Build dropdown menu for user profile
-	useEffect(() => {
-		if (session != null) {
-			const updatedOptions = buildHeaderUserProfileOptions(
-				headerUserProfileOptions,
-				session.status
-			);
-
-			setUserProfileOptions(updatedOptions);
-		}
-	}, [session]);
+	const userProfileOptions = buildHeaderUserProfileOptions(
+		headerUserProfileOptions,
+		session.status
+	);
 
 	return (
 		<nav
@@ -136,6 +127,7 @@ const HeaderNavbar: React.FC<HeaderNavbarProps & CypressI> = ({
 
 			{/* Profile */}
 			<Dropdown
+				buttonLabel="Account menu"
 				buttonContent={
 					<Avatar photoUrl={session?.data?.user.image || ''} size="small" />
 				}

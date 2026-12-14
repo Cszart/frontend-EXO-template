@@ -9,13 +9,13 @@ import { InputText } from 'components/form';
 import { useForm } from 'react-hook-form';
 import { Button } from 'components/common';
 import { DeleteModalContent } from 'components/modals';
-import RolesEnum from 'const/role';
-import PermissionsEnum from 'const/permissions';
+import { access, canAccess } from 'auth/accessPolicy';
 import { useSession } from 'next-auth/react';
 
 const RolesScreen = (): JSX.Element => {
 	//Utils
-	const session = useSession();
+	const { data: session } = useSession();
+	const canManage = canAccess(session?.user, access.roles.manage);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 	const {
 		register,
@@ -42,7 +42,7 @@ const RolesScreen = (): JSX.Element => {
 	// - Rules
 	const rules = {
 		role: {
-			required: { value: true, message: 'This is requeried' },
+			required: { value: true, message: 'Enter a role name.' },
 		},
 	};
 
@@ -57,48 +57,47 @@ const RolesScreen = (): JSX.Element => {
 		}
 	}
 
-	// Create role handler - TODO: implement own logic
-	const handleSubmitData = async (
+	async function handleSubmitData(
 		formData: Record<string, string>
-	): Promise<void> => {
+	): Promise<void> {
+		if (!canManage) return;
 		setIsLoading(true);
-		const { role } = formData;
-
-		if (idSelectedRole) {
-			const updateResponse = await rolesService.update(idSelectedRole, {
-				role,
+		try {
+			const payload = { role: formData.role.trim() };
+			const response = idSelectedRole
+				? await rolesService.update(idSelectedRole, payload)
+				: await rolesService.create(payload);
+			hideRole();
+			reset();
+			setIdSelectedRole(undefined);
+			toast.success(response.message);
+			await fetchRoles().catch(() => {
+				toast.error('Could not refresh roles.');
 			});
-
-			toast.success(updateResponse.message);
-		} else {
-			const createResponse = await rolesService.create({
-				uuid: role,
-				role: role,
-			});
-
-			toast.success(createResponse.message);
-		}
-
-		fetchRoles();
-		setIsLoading(false);
-		hideRole();
-		reset();
-		setIdSelectedRole(undefined);
-	};
-
-	// Delete role handler - TODO: implement own logic
-	const handleDeleteRole = async (): Promise<void> => {
-		if (idSelectedRole) {
-			setIsLoading(true);
-			const deleteResponse = await rolesService.delete(idSelectedRole);
-
-			toast.success(deleteResponse.message);
-			fetchRoles();
+		} catch {
+			toast.error('Could not save the role.');
+		} finally {
 			setIsLoading(false);
+		}
+	}
+
+	async function handleDeleteRole(): Promise<void> {
+		if (!idSelectedRole || !canManage) return;
+		setIsLoading(true);
+		try {
+			const response = await rolesService.delete(idSelectedRole);
 			hideDeleteRole();
 			setIdSelectedRole(undefined);
+			toast.success(response.message);
+			await fetchRoles().catch(() => {
+				toast.error('Could not refresh roles.');
+			});
+		} catch {
+			toast.error('Could not delete the role.');
+		} finally {
+			setIsLoading(false);
 		}
-	};
+	}
 
 	// Function to handle editing a role
 	const handleEditRole = (role: RoleI): void => {
@@ -112,7 +111,10 @@ const RolesScreen = (): JSX.Element => {
 
 	// Fetch roles
 	useEffect(() => {
-		fetchRoles();
+		void fetchRoles().catch(() => {
+			toast.error('Could not load roles.');
+			setRolesData([]);
+		});
 	}, []);
 
 	return (
@@ -122,8 +124,7 @@ const RolesScreen = (): JSX.Element => {
 			title="Roles Management"
 			buttonTitle="Create a Role"
 			onClickButton={showRole}
-			allowedPermissions={['role:management:create']}
-			allowedRoles={[RolesEnum.ADMIN]}
+			actionAccess={access.roles.manage}
 		>
 			<SimpleTable<RoleI>
 				columns={[
@@ -145,78 +146,79 @@ const RolesScreen = (): JSX.Element => {
 					},
 				]}
 				rows={rolesData}
-				hideRowActions={session?.data?.user?.roles?.some(
-					(role) => role === RolesEnum.MODERATOR
-				)}
-				rowActions={(instance: RoleI) => [
-					{
-						label: 'Edit',
-						name: 'edit',
-						onClick: () => {
-							handleEditRole(instance);
-						},
-						roles: [RolesEnum.ADMIN],
-						permissions: [PermissionsEnum.ROLE_MANAGEMENT_EDIT],
-					},
-					{
-						label: 'Delete',
-						name: 'delete',
-						onClick: () => {
-							setIdSelectedRole(instance.id);
-							showDeleteRole();
-						},
-						roles: [RolesEnum.ADMIN],
-						permissions: [PermissionsEnum.ROLE_MANAGEMENT_DELETE],
-					},
-				]}
+				rowActions={(instance: RoleI) =>
+					canManage
+						? [
+								{
+									label: 'Edit',
+									name: 'edit',
+									onClick: () => {
+										handleEditRole(instance);
+									},
+								},
+								{
+									label: 'Delete',
+									name: 'delete',
+									onClick: () => {
+										setIdSelectedRole(instance.id);
+										showDeleteRole();
+									},
+								},
+							]
+						: []
+				}
 			/>
 			{/* Create and update role */}
-			<ModalRole title={`${idSelectedRole ? 'Edit' : 'Create a'} Role`}>
-				<form className="mt-4" onSubmit={handleSubmit(handleSubmitData)}>
-					<InputText
-						register={register}
-						name="role"
-						title="Role"
-						customPlaceholder="Role"
-						rules={rules.role}
-						error={errors.role}
-					/>
-					<div className="flex gap-x-4 w-full justify-center mt-8">
-						<Button
-							label="Cancel"
-							decoration="line-primary"
-							size="extra-small"
-							type="button"
-							disabled={isLoading}
-							onClick={() => {
-								hideRole();
-								reset();
+			{canManage && (
+				<>
+					<ModalRole title={`${idSelectedRole ? 'Edit' : 'Create a'} Role`}>
+						<form className="mt-4" onSubmit={handleSubmit(handleSubmitData)}>
+							<InputText
+								register={register}
+								name="role"
+								title="Role"
+								customPlaceholder="Role"
+								rules={rules.role}
+								error={errors.role}
+							/>
+							<div className="flex gap-x-4 w-full justify-center mt-8">
+								<Button
+									label="Cancel"
+									decoration="line-primary"
+									size="extra-small"
+									type="button"
+									disabled={isLoading}
+									onClick={() => {
+										hideRole();
+										reset();
+										setIdSelectedRole(undefined);
+									}}
+								/>
+								<Button
+									type="submit"
+									label="Save"
+									decoration="fill"
+									size="extra-small"
+									loading={isLoading}
+									disabled={!isDirty || !isValid}
+								/>
+							</div>
+						</form>
+					</ModalRole>
+
+					<ModalDeleteRole title="Delete Role">
+						<DeleteModalContent
+							type="role"
+							isLoading={isLoading}
+							onClickCancel={() => {
+								hideDeleteRole();
 								setIdSelectedRole(undefined);
 							}}
+							onClickSave={handleDeleteRole}
 						/>
-						<Button
-							type="submit"
-							label="Save"
-							decoration="fill"
-							size="extra-small"
-							loading={isLoading}
-							disabled={!isDirty || !isValid}
-						/>
-					</div>
-				</form>
-			</ModalRole>
-
-			<ModalDeleteRole title="Delete Role">
-				<DeleteModalContent
-					type="role"
-					isLoading={isLoading}
-					onClickCancel={() => {
-						hideDeleteRole();
-						setIdSelectedRole(undefined);
-					}}
-					onClickSave={handleDeleteRole}
-				/>
-			</ModalDeleteRole>
+					</ModalDeleteRole>
+				</>
+			)}
 		</Layout>
 	);
 };

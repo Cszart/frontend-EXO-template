@@ -1,4 +1,4 @@
-import React, { PropsWithChildren, useEffect, useState } from 'react';
+import React, { PropsWithChildren } from 'react';
 import clsx from 'clsx';
 import { useSession } from 'next-auth/react';
 import Footer from '../footer/footer';
@@ -6,10 +6,10 @@ import HeaderNavbar from '../header/header';
 import { SidebarDesktop } from '../sidebars';
 import { headerNavbarOptions, brand } from 'const';
 import cmsSidebarNavigation from 'const/sideBarNavigation';
-import { NavigationOptions } from 'interfaces';
 import { filterNavigationOptionsByRolesOrPermissions } from 'utils/options';
 import { Button, Typography } from 'components/common';
 import { Can } from 'components/auth/Can';
+import type { AccessRule } from 'auth/accessPolicy';
 import { CypressI } from 'interfaces/cypress';
 
 export interface Layout_Props {
@@ -35,6 +35,7 @@ export interface Layout_Props {
 
 	allowedPermissions?: string[];
 	allowedRoles?: string[];
+	actionAccess?: AccessRule;
 }
 
 /**
@@ -69,20 +70,16 @@ export const Layout: React.FC<PropsWithChildren<Layout_Props & CypressI>> = ({
 
 	allowedPermissions,
 	allowedRoles,
+	actionAccess,
 }) => {
 	const { data: session } = useSession();
 	const logoUrl = brand.logo;
 
-	const [sideBarOptions, setSideBarOptions] = useState<NavigationOptions[]>([]);
+	const sideBarOptions = filterNavigationOptionsByRolesOrPermissions(
+		cmsSidebarNavigation,
+		session?.user
+	);
 	const [showSidebar, setShowSidebar] = React.useState<boolean>(false);
-
-	useEffect(() => {
-		const filteredOptions = filterNavigationOptionsByRolesOrPermissions(
-			cmsSidebarNavigation,
-			session?.user
-		);
-		setSideBarOptions(filteredOptions);
-	}, [session]);
 
 	return (
 		<div
@@ -140,8 +137,7 @@ export const Layout: React.FC<PropsWithChildren<Layout_Props & CypressI>> = ({
 							)}
 							{buttonTitle && (
 								<Can
-									allowedPermissions={allowedPermissions}
-									allowedRoles={allowedRoles}
+									{...(actionAccess ?? { allowedPermissions, allowedRoles })}
 								>
 									<Button
 										label={buttonTitle}

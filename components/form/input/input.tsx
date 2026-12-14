@@ -1,12 +1,15 @@
-import * as React from 'react';
+import { useId } from 'react';
+import type { InputHTMLAttributes, JSX } from 'react';
+import type { FieldValues } from 'react-hook-form';
 import clsx from 'clsx';
-import { Typography } from '../../common/typography';
-import { InputProps } from 'interfaces';
-import { CypressI } from 'interfaces/cypress';
+import type { InputProps } from 'interfaces/components/inputProps';
+import type { CypressI } from 'interfaces/cypress';
 
-export const Input: React.FC<
-	InputProps & CypressI & React.InputHTMLAttributes<HTMLInputElement>
-> = ({
+export type FormInputProps<T extends FieldValues> = InputProps<T> &
+	CypressI &
+	InputHTMLAttributes<HTMLInputElement>;
+
+export function Input<T extends FieldValues>({
 	id,
 	dataCY,
 	name,
@@ -16,20 +19,33 @@ export const Input: React.FC<
 	iconRight,
 	iconLeft,
 	rightClick,
+	rightLabel,
 	leftClick,
 	customPlaceholder,
 	onChangeCustom,
 	error,
 	className,
 	classNameInput,
+	onChange,
+	onBlur,
 	...props
-}) => {
-	const registerAux = register(name, rules);
+}: FormInputProps<T>): JSX.Element {
+	const generatedId = useId();
+	const inputId = id ?? generatedId;
+	const errorId = `${inputId}-error`;
+	const field = register(name, rules);
+	const errorMessage =
+		typeof error?.message === 'string' ? error.message : undefined;
+	const describedBy =
+		[props['aria-describedby'], errorMessage && errorId]
+			.filter(Boolean)
+			.join(' ') || undefined;
+
 	return (
-		<div className={clsx('relative flex flex-col', className)}>
-			<div className="relative">
+		<div className={clsx('flex flex-col', className)}>
+			{title && (
 				<label
-					htmlFor="name"
+					htmlFor={inputId}
 					className={clsx(
 						'text-xs',
 						error ? 'text-status-error-solid' : 'text-dark-80'
@@ -37,55 +53,66 @@ export const Input: React.FC<
 				>
 					{title}
 				</label>
+			)}
+			<div className="relative">
 				<input
-					id={id}
+					{...props}
+					{...field}
+					id={inputId}
 					data-cy={dataCY}
-					name={name}
-					placeholder={customPlaceholder}
-					autoComplete={props.autoComplete || 'off'}
+					placeholder={props.placeholder ?? customPlaceholder}
+					aria-invalid={error ? true : props['aria-invalid']}
+					aria-describedby={describedBy}
 					className={clsx(
-						classNameInput,
-						{
-							'text-status-error-solid border-status-error-solid focus:border-status-error-solid placeholder-status-error-solid focus:ring-status-error-solid':
-								error,
-						},
-						{ 'px-4': !iconLeft && !iconRight },
-						{ 'pl-14 pr-4': iconLeft },
-						{ 'pl-6 pr-8': iconRight },
-						'placeholder-dark-40 py-3 w-full text-xs font-sans border rounded-lg bg-transparent',
-						'focus:outline-none focus:ring-offset-transparent',
-						'disabled:placeholder-dark-40 disabled:cursor-not-allowed disabled:text-dark-80 disabled:bg-dark-10',
-						{
-							'focus:ring-dark-80 text-dark-80': !error,
-						},
+						'w-full rounded-lg border bg-transparent py-3 text-xs font-sans placeholder-dark-40',
+						'focus:ring-2 focus:ring-offset-transparent disabled:cursor-not-allowed disabled:bg-dark-10',
+						error
+							? 'border-status-error-solid text-status-error-solid focus:ring-status-error-solid'
+							: 'text-dark-80 focus:ring-dark-80',
+						iconLeft ? 'pl-14' : 'pl-4',
+						iconRight ? 'pr-12' : 'pr-4',
 						classNameInput
 					)}
-					ref={registerAux && registerAux.ref}
-					onChange={(e) => {
-						registerAux && registerAux.onChange(e); // method from hook form register
-						onChangeCustom && onChangeCustom(e); // your method
+					onChange={(event) => {
+						void field.onChange(event);
+						onChangeCustom?.(event);
+						onChange?.(event);
 					}}
-					{...props}
+					onBlur={(event) => {
+						void field.onBlur(event);
+						onBlur?.(event);
+					}}
 				/>
 				{iconLeft && (
-					<div onClick={leftClick} className="absolute left-4 top-1/2 w-6 h-6">
+					<div
+						onClick={leftClick}
+						className="absolute left-4 top-1/2 -translate-y-1/2"
+					>
 						{iconLeft}
 					</div>
 				)}
-				{iconRight && (
-					<div
-						onClick={rightClick}
-						className="absolute right-4 top-1/2 w-6 h-6"
-					>
-						{iconRight}
-					</div>
-				)}
+				{iconRight &&
+					(rightClick ? (
+						<button
+							type="button"
+							onClick={rightClick}
+							aria-label={rightLabel}
+							aria-controls={inputId}
+							className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 focus-visible:ring-2"
+						>
+							{iconRight}
+						</button>
+					) : (
+						<span className="absolute right-3 top-1/2 -translate-y-1/2">
+							{iconRight}
+						</span>
+					))}
 			</div>
-			{error && error.message && (
-				<span className="flex items-center mt-1 text-red-600 gap-1">
-					<Typography type="caption-1">{error.message}</Typography>
+			{errorMessage && (
+				<span id={errorId} role="alert" className="mt-1 text-xs text-red-600">
+					{errorMessage}
 				</span>
 			)}
 		</div>
 	);
-};
+}

@@ -1,37 +1,27 @@
-import { AxiosInstance } from 'axios';
-import axiosClient from './axiosClientConfig';
-import { HttpResponse } from 'interfaces/httpClient';
-import { UserI } from 'interfaces';
+import client from './axiosClientConfig';
+import type { HttpResponse } from 'interfaces/httpClient';
+import type { UserI, UserProfile } from 'interfaces/user';
 
-/**
- * This class should hold all the routes to the endpoints that are
- * related to user handling inside the app.
- *
- * Note: Routes might change depending on the project
- * so its needed to check those before using it
- */
-class UserService {
-	constructor(private client: AxiosInstance) {}
-
-	async getAll(): Promise<HttpResponse<UserI[]>> {
-		return this.client.get('/users');
-	}
-
-	async getById(id: number): Promise<HttpResponse<UserI>> {
-		return this.client.get(`/users/${id}`);
-	}
-
-	async create(data: Partial<UserI>): Promise<HttpResponse<UserI>> {
-		return this.client.post('/users', data);
-	}
-
-	async update(id: number, data: Partial<UserI>): Promise<HttpResponse<UserI>> {
-		return this.client.put(`/users/${id}`, data);
-	}
-
-	async delete(id: number): Promise<HttpResponse<any>> {
-		return this.client.delete(`/users/${id}`);
-	}
-}
-
-export const userService = new UserService(axiosClient);
+export const userService = {
+	getAll(): Promise<HttpResponse<UserI[]>> {
+		return client.get('/users');
+	},
+	getById(id: number): Promise<HttpResponse<UserI>> {
+		return client.get(`/users/${id}`);
+	},
+	create(data: UserProfile): Promise<HttpResponse<UserI>> {
+		return client.post('/users', data);
+	},
+	update(id: number, data: Partial<UserProfile>): Promise<HttpResponse<UserI>> {
+		return client.put(`/users/${id}`, data);
+	},
+	delete(id: number): Promise<HttpResponse<null>> {
+		return client.delete(`/users/${id}`);
+	},
+	assignRole(id: number, roleId: number): Promise<HttpResponse<UserI>> {
+		return client.put(`/users/${id}/roles/${roleId}`);
+	},
+	removeRole(id: number, roleId: number): Promise<HttpResponse<UserI>> {
+		return client.delete(`/users/${id}/roles/${roleId}`);
+	},
+};

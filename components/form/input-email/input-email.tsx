@@ -1,34 +1,23 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import * as React from 'react';
-import { Input } from '../input/input';
-import { InputProps } from 'interfaces';
-import { CypressI } from 'interfaces/cypress';
+import type { JSX } from 'react';
+import type { FieldValues } from 'react-hook-form';
+import { Input, type FormInputProps } from '../input/input';
 
-export const InputEmail: React.FC<
-	InputProps & CypressI & React.InputHTMLAttributes<HTMLInputElement>
-> = ({ rules, ...props }) => {
+export function InputEmail<T extends FieldValues>({
+	rules,
+	...props
+}: FormInputProps<T>): JSX.Element {
 	return (
-		<>
-			<Input
-				type="text"
-				rules={{
-					...rules,
-					pattern: {
-						value: /^[\w-.]+@([\w-]+.)+[\w-]{2,4}$/,
-						message: 'Wrong email address',
-					},
-					maxLength: {
-						value: 35,
-						message: 'Your email address has to have less than 35 characters',
-					},
-				}}
-				onChangeCustom={(e: any) => {
-					if (e.target.value.length > 35) {
-						e.target.value = e.target.value.substr(0, 35);
-					}
-				}}
-				{...props}
-			></Input>
-		</>
+		<Input
+			{...props}
+			type="email"
+			rules={{
+				validate: (value) =>
+					!value ||
+					(typeof value === 'string' &&
+						/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) ||
+					'Enter a valid email address.',
+				...rules,
+			}}
+		/>
 	);
-};
+}

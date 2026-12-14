@@ -9,13 +9,13 @@ import { useForm } from 'react-hook-form';
 import { InputText } from 'components/form';
 import { Button } from 'components/common';
 import { DeleteModalContent } from 'components/modals';
-import RolesEnum from 'const/role';
-import PermissionsEnum from 'const/permissions';
+import { access, canAccess } from 'auth/accessPolicy';
 import { useSession } from 'next-auth/react';
 
 const PermissionsScreen = (): JSX.Element => {
 	// - Utils
-	const session = useSession();
+	const { data: session } = useSession();
+	const canManage = canAccess(session?.user, access.permissions.manage);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 	const {
 		register,
@@ -48,7 +48,7 @@ const PermissionsScreen = (): JSX.Element => {
 	// - Rules
 	const rules = {
 		category: {
-			required: { value: true, message: 'This is requeried' },
+			required: { value: true, message: 'Enter a category.' },
 		},
 	};
 
@@ -63,54 +63,51 @@ const PermissionsScreen = (): JSX.Element => {
 		}
 	}
 
-	// Create permission handler - TODO: implement own logic
-	const handleSubmitData = async (
+	async function handleSubmitData(
 		formData: Record<string, string>
-	): Promise<void> => {
+	): Promise<void> {
+		if (!canManage) return;
 		setIsLoading(true);
-		const { category, subCategory, permission } = formData;
-		const permissionUUID = `${category}:${subCategory}:${permission}`; // Should be handled by backend really, but since its a demostration
-
-		const payload: Partial<PermissionI> = {
-			uuid: permissionUUID,
-			category,
-			subCategory,
-			permission,
-		};
-
-		if (idSelectedPermission) {
-			const updateResponse = await permissionService.update(
-				idSelectedPermission,
-				payload
-			);
-			toast.success(updateResponse.message);
-		} else {
-			const createResponse = await permissionService.create(payload);
-			toast.success(createResponse.message);
-		}
-
-		fetchPermissions();
-
-		setIsLoading(false);
-		hideCreatePermission();
-		reset();
-		setIdSelectedPermission(undefined);
-	};
-
-	// Delete user handler - TODO: implement own logic
-	const handleDeletePermission = async (): Promise<void> => {
-		if (idSelectedPermission) {
-			setIsLoading(true);
-			const deleteResponse =
-				await permissionService.delete(idSelectedPermission);
-
-			toast.success(deleteResponse.message);
-			fetchPermissions();
+		try {
+			const payload = {
+				category: formData.category.trim(),
+				subCategory: formData.subCategory.trim(),
+				permission: formData.permission.trim(),
+			};
+			const response = idSelectedPermission
+				? await permissionService.update(idSelectedPermission, payload)
+				: await permissionService.create(payload);
+			hideCreatePermission();
+			reset();
+			setIdSelectedPermission(undefined);
+			toast.success(response.message);
+			await fetchPermissions().catch(() => {
+				toast.error('Could not refresh permissions.');
+			});
+		} catch {
+			toast.error('Could not save the permission.');
+		} finally {
 			setIsLoading(false);
+		}
+	}
+
+	async function handleDeletePermission(): Promise<void> {
+		if (!idSelectedPermission || !canManage) return;
+		setIsLoading(true);
+		try {
+			const response = await permissionService.delete(idSelectedPermission);
 			hideDeletePermission();
 			setIdSelectedPermission(undefined);
+			toast.success(response.message);
+			await fetchPermissions().catch(() => {
+				toast.error('Could not refresh permissions.');
+			});
+		} catch {
+			toast.error('Could not delete the permission.');
+		} finally {
+			setIsLoading(false);
 		}
-	};
+	}
 
 	// Function to handle editing a permission
 	const handleEditPermission = (permission: PermissionI): void => {
@@ -127,7 +124,10 @@ const PermissionsScreen = (): JSX.Element => {
 	// - UseEffects
 	// Fetch permissions data and set State
 	useEffect(() => {
-		fetchPermissions();
+		void fetchPermissions().catch(() => {
+			toast.error('Could not load permissions.');
+			setPermissionsData([]);
+		});
 	}, []);
 
 	return (
@@ -137,8 +137,7 @@ const PermissionsScreen = (): JSX.Element => {
 			title="Permissions Management"
 			buttonTitle="Create a Permission"
 			onClickButton={showCreatePermission}
-			allowedPermissions={['permission:management:create']}
-			allowedRoles={[RolesEnum.ADMIN]}
+			actionAccess={access.permissions.manage}
 		>
 			<SimpleTable<PermissionI>
 				columns={[
@@ -160,95 +159,100 @@ const PermissionsScreen = (): JSX.Element => {
 					},
 				]}
 				rows={permissionsData}
-				hideRowActions={session?.data?.user?.roles?.some(
-					(role) => role === RolesEnum.MODERATOR
-				)}
-				rowActions={(instance: PermissionI) => [
-					{
-						label: 'Edit',
-						name: 'edit',
-						onClick: () => {
-							handleEditPermission(instance);
-						},
-						roles: [RolesEnum.ADMIN],
-						permissions: [PermissionsEnum.PERMISSION_MANAGEMENT_EDIT],
-					},
-					{
-						label: 'Delete',
-						name: 'delete',
-						onClick: () => {
-							setIdSelectedPermission(instance.id);
-							showDeletePermission();
-						},
-						roles: [RolesEnum.ADMIN],
-						permissions: [PermissionsEnum.PERMISSION_MANAGEMENT_DELETE],
-					},
-				]}
+				rowActions={(instance: PermissionI) =>
+					canManage
+						? [
+								{
+									label: 'Edit',
+									name: 'edit',
+									onClick: () => {
+										handleEditPermission(instance);
+									},
+								},
+								{
+									label: 'Delete',
+									name: 'delete',
+									onClick: () => {
+										setIdSelectedPermission(instance.id);
+										showDeletePermission();
+									},
+								},
+							]
+						: []
+				}
 			/>
 
-			<ModalCreatePermission
-				title={`${idSelectedPermission ? 'Edit' : ' Create a'} Permission`}
-			>
-				<form
-					className="mt-4 space-y-4"
-					onSubmit={handleSubmit(handleSubmitData)}
-				>
-					<InputText
-						register={register}
-						name="category"
-						title="Category"
-						customPlaceholder="Principal area where the permission belongs (EX: users) "
-						rules={rules.category}
-						error={errors.category}
-					/>
-					<InputText
-						register={register}
-						name="subCategory"
-						title="Sub Category"
-						customPlaceholder="Write a sub category (EX: management, post, comments)"
-					/>
-					<InputText
-						register={register}
-						name="permission"
-						title="Permission"
-						customPlaceholder="Write permission name or action"
-					/>
-					<div className="flex gap-x-4 w-full justify-center mt-8">
-						<Button
-							label="Cancel"
-							decoration="line-primary"
-							size="extra-small"
-							type="button"
-							disabled={isLoading}
-							onClick={() => {
-								hideCreatePermission();
-								reset();
+			{canManage && (
+				<>
+					<ModalCreatePermission
+						title={`${idSelectedPermission ? 'Edit' : ' Create a'} Permission`}
+					>
+						<form
+							className="mt-4 space-y-4"
+							onSubmit={handleSubmit(handleSubmitData)}
+						>
+							<InputText
+								register={register}
+								name="category"
+								title="Category"
+								customPlaceholder="Principal area where the permission belongs (EX: users) "
+								rules={rules.category}
+								error={errors.category}
+							/>
+							<InputText
+								register={register}
+								name="subCategory"
+								title="Sub Category"
+								rules={{ required: 'Enter a subcategory.' }}
+								error={errors.subCategory}
+								customPlaceholder="Write a sub category (EX: management, post, comments)"
+							/>
+							<InputText
+								register={register}
+								name="permission"
+								title="Permission"
+								rules={{ required: 'Enter an action.' }}
+								error={errors.permission}
+								customPlaceholder="Write permission name or action"
+							/>
+							<div className="flex gap-x-4 w-full justify-center mt-8">
+								<Button
+									label="Cancel"
+									decoration="line-primary"
+									size="extra-small"
+									type="button"
+									disabled={isLoading}
+									onClick={() => {
+										hideCreatePermission();
+										reset();
+										setIdSelectedPermission(undefined);
+									}}
+								/>
+								<Button
+									type="submit"
+									label="Save"
+									decoration="fill"
+									size="extra-small"
+									disabled={!isDirty || !isValid}
+									loading={isLoading}
+								/>
+							</div>
+						</form>
+					</ModalCreatePermission>
+
+					<ModalDeletePermission title="Delete Permission">
+						<DeleteModalContent
+							type="permission"
+							isLoading={isLoading}
+							onClickCancel={() => {
+								hideDeletePermission();
 								setIdSelectedPermission(undefined);
 							}}
+							onClickSave={handleDeletePermission}
 						/>
-						<Button
-							type="submit"
-							label="Save"
-							decoration="fill"
-							size="extra-small"
-							disabled={!isDirty || !isValid}
-							loading={isLoading}
-						/>
-					</div>
-				</form>
-			</ModalCreatePermission>
-
-			<ModalDeletePermission title="Delete Permission">
-				<DeleteModalContent
-					type="permission"
-					isLoading={isLoading}
-					onClickCancel={() => {
-						hideDeletePermission();
-						setIdSelectedPermission(undefined);
-					}}
-					onClickSave={handleDeletePermission}
-				/>
-			</ModalDeletePermission>
+					</ModalDeletePermission>
+				</>
+			)}
 		</Layout>
 	);
 };

@@ -1,81 +1,34 @@
-import { NavigationOptions, RowOptions, UserI } from 'interfaces';
+import { canAccess, pageAccess } from 'auth/accessPolicy';
+import type { AccessClaims } from 'interfaces/auth';
+import type { NavigationOptions } from 'interfaces/components/navigationOption';
 
-/**
- * Filter navigation options based on user roles and permissions.
- */
 export function filterNavigationOptionsByRolesOrPermissions(
-	baseOptions: NavigationOptions[],
-	user?: UserI | null
+	options: NavigationOptions[],
+	user?: AccessClaims | null
 ): NavigationOptions[] {
-	return baseOptions.reduce<NavigationOptions[]>((acc, option) => {
-		const hasNoRestrictions =
-			(!option.roles || option.roles.length === 0) &&
-			(!option.permissions || option.permissions.length === 0);
-
-		if (hasNoRestrictions) {
-			acc.push({
-				...option,
-				...(option.subOptions && option.subOptions.length > 0
-					? {
-							subOptions: filterNavigationOptionsByRolesOrPermissions(
-								option.subOptions,
-								user
-							),
-						}
-					: {}),
-			});
-			return acc;
-		}
-
-		const userRoles: string[] = user?.roles ?? [];
-		const userPermissions: string[] = user?.permissions ?? [];
-
-		const hasRole = option.roles?.some((role) => userRoles.includes(role));
-		const hasPermission = option.permissions?.some((perm) =>
-			userPermissions.includes(perm)
-		);
-
-		if (hasRole || hasPermission) {
-			acc.push({
-				...option,
-				...(option.subOptions && option.subOptions.length > 0
-					? {
-							subOptions: filterNavigationOptionsByRolesOrPermissions(
-								option.subOptions,
-								user
-							),
-						}
-					: {}),
-			});
-		}
-
-		return acc;
-	}, []);
-}
-
-/**
- * Filter table row action options based on user roles and permissions.
- */
-export function filterRowOptionsByRolesOrPermissions<T>(
-	baseOptions: RowOptions<T>[],
-	user?: UserI | null
-): RowOptions<T>[] {
-	return baseOptions.filter((option) => {
+	const visible: NavigationOptions[] = [];
+	for (const option of options) {
+		const rule = option.href ? pageAccess(option.href) : undefined;
+		if (rule && !canAccess(user, rule)) continue;
 		if (
-			(!option.roles || option.roles.length === 0) &&
-			(!option.permissions || option.permissions.length === 0)
-		) {
-			return true;
+			(option.roles?.length || option.permissions?.length) &&
+			!canAccess(user, {
+				allowedRoles: option.roles,
+				allowedPermissions: option.permissions,
+			})
+		)
+			continue;
+
+		if (option.subOptions) {
+			const subOptions = filterNavigationOptionsByRolesOrPermissions(
+				option.subOptions,
+				user
+			);
+			if (subOptions.length || option.href || option.onClick)
+				visible.push({ ...option, subOptions });
+		} else {
+			visible.push(option);
 		}
-
-		const userRoles: string[] = user?.roles ?? [];
-		const userPermissions: string[] = user?.permissions ?? [];
-
-		const hasRole = option.roles?.some((role) => userRoles.includes(role));
-		const hasPermission = option.permissions?.some((perm) =>
-			userPermissions.includes(perm)
-		);
-
-		return hasRole || hasPermission;
-	});
+	}
+	return visible;
 }

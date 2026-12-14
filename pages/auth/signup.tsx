@@ -1,29 +1,16 @@
-import { SignUpScreen } from 'components/screens';
-import NextAuthProvidersEnum from 'const/auth';
-import AppRoutes from 'const/routes';
-import { GetServerSideProps } from 'next';
-import { getSession } from 'next-auth/react';
+import type { GetServerSideProps } from 'next';
+import { safeReturnTo } from 'auth/returnTo';
+import { readServerSession } from 'auth/serverSession';
+import { SignUpScreen } from 'components/screens/auth/signup';
 
-const SignUp = (): JSX.Element => {
-	return (
-		<SignUpScreen
-			providers={[
-				NextAuthProvidersEnum.CREDENTIALS,
-				NextAuthProvidersEnum.FACEBOOK,
-				NextAuthProvidersEnum.GOOGLE,
-			]}
-		/>
-	);
+export const getServerSideProps: GetServerSideProps<{
+	callbackUrl: string;
+}> = async (context) => {
+	const callbackUrl = safeReturnTo(context.query.callbackUrl);
+	const session = await readServerSession(context);
+	return session?.user
+		? { redirect: { destination: callbackUrl, permanent: false } }
+		: { props: { callbackUrl } };
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-	const session = await getSession(context);
-
-	if (session?.user) {
-		return { redirect: { destination: AppRoutes.HOME, permanent: false } };
-	}
-
-	return { props: {} };
-};
-
-export default SignUp;
+export default SignUpScreen;

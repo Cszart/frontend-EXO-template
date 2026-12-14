@@ -9,14 +9,13 @@ enum AppRoutes {
 	NOT_FOUND = '/not_found',
 
 	// Auth routes
-	AUTH_FORGOT_PASSWORD = '/auth/forgot-password',
-	AUTH_NEW_PASSWORD = '/auth/new-password',
 	AUTH_SIGN_IN = '/auth/signin',
 	AUTH_SIGN_UP = '/auth/signup',
 
 	// Email related
 	EMAIL_CONTENT_EDITOR = '/email/contentEditor',
 	EMAIL_TEMPLATES_LIST = '/email/templatesList',
+	EMAIL_EDIT_TEMPLATE = '/email/editTemplate',
 
 	// Settings / Management
 	SETTINGS_PERMISSIONS = '/settings/permissions',

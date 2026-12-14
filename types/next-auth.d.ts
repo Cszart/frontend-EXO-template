@@ -1,14 +1,18 @@
-import { UserI } from 'interfaces';
-/**
- * Extend Next Auth config
- */
+import type { BackendSession } from 'auth/backend';
+import type { AuthIdentity } from 'interfaces/auth';
 
 declare module 'next-auth' {
-	/**
-	 * Returned by `useSession`, `getSession` and received as a prop on the `SessionProvider` React Context
-	 */
 	interface Session {
-		user: UserI;
-		accessToken: string;
+		user: AuthIdentity;
+	}
+
+	interface User {
+		backendSession?: BackendSession;
+	}
+}
+
+declare module 'next-auth/jwt' {
+	interface JWT {
+		backendSession?: BackendSession;
 	}
 }

@@ -20,6 +20,10 @@ enum PermissionsEnum {
 	PERMISSION_MANAGEMENT_CREATE = 'permission:management:create',
 	PERMISSION_MANAGEMENT_EDIT = 'permission:management:edit',
 	PERMISSION_MANAGEMENT_DELETE = 'permission:management:delete',
+
+	EMAIL_TEMPLATES_VIEW = 'email:templates:view',
+	EMAIL_TEMPLATES_CREATE = 'email:templates:create',
+	EMAIL_TEMPLATES_EDIT = 'email:templates:edit',
 }
 
 export default PermissionsEnum;

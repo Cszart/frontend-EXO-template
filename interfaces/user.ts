@@ -1,13 +1,17 @@
-import PermissionsEnum from 'const/permissions';
-import RolesEnum from 'const/role';
+import type { PermissionI } from './permissions';
+import type { RoleI } from './roles';
 
-// General user structure/payload
-export interface UserI {
-	id: number;
+export interface UserProfile {
 	email: string;
 	username: string;
 	name: string;
+	image?: string;
+}
+
+export interface UserI extends UserProfile {
+	id: number;
 	image: string;
-	roles: RolesEnum[] | string[];
-	permissions: PermissionsEnum[] | string[];
+	roles: RoleI[];
+	permissions: PermissionI[];
+	effectivePermissions: string[];
 }

@@ -1,61 +1,44 @@
-import { ColumnProps, SimpleTableProps } from 'interfaces/components/tables';
-import React, { useEffect, useState } from 'react';
+import type {
+	RowOptions,
+	SimpleTableProps,
+} from 'interfaces/components/tables';
 import { Dropdown } from '../dropdown';
 import { EllipsisVerticalIcon } from '@heroicons/react/24/solid';
 import clsx from 'clsx';
 import { EmptyState } from '../emptyState';
 import { Spinner } from '../spinner';
-import { filterRowOptionsByRolesOrPermissions } from 'utils';
 import { CypressI } from 'interfaces/cypress';
 
 const SimpleTable = <T,>({
 	hideRowActions = false,
 	...props
 }: SimpleTableProps<T> & CypressI): JSX.Element => {
-	// Redefine columns to show depending if actions should be displayed or not
-	const [columnsData, setColumnsData] = useState<ColumnProps<T>[]>([]);
-
-	// Set columns to display
-	useEffect(() => {
-		// If row actions is not hidden append a fixed column
-		if (!hideRowActions) {
-			// Create the last column Action
-			const actionsColumn = {
-				header: 'Actions',
-				content: (instance: T) => {
-					if (props.rowActions) {
-						// Get the row actions
-						const actions = props.rowActions(instance);
-						const filteredActions =
-							filterRowOptionsByRolesOrPermissions(actions);
-
-						if (filteredActions.length > 0) {
-							return (
-								<Dropdown
-									buttonContent={<EllipsisVerticalIcon className="w-6 h-6" />}
-									showChevronDownIcon={false}
-									items={filteredActions}
-								/>
-							);
-						} else {
-							return null;
-						}
-					} else {
-						return null;
-					}
-				},
-			};
-
-			// Append the actions column to the table
-			const updatedColumns = props.columns.concat([actionsColumn]);
-			// Save the columns to display
-			setColumnsData(updatedColumns);
-		} else {
-			setColumnsData(props.columns);
+	const actionsByRow = new Map<T, RowOptions<T>[]>();
+	if (!hideRowActions && props.rowActions) {
+		for (const row of props.rows ?? []) {
+			const actions = props.rowActions(row);
+			if (actions.length) actionsByRow.set(row, actions);
 		}
-
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [hideRowActions]);
+	}
+	const columnsData = actionsByRow.size
+		? props.columns.concat({
+				header: 'Actions',
+				content: (row) => {
+					const actions = actionsByRow.get(row);
+					return actions ? (
+						<Dropdown
+							buttonLabel="Row actions"
+							buttonContent={<EllipsisVerticalIcon className="h-6 w-6" />}
+							showChevronDownIcon={false}
+							items={actions.map((action) => ({
+								...action,
+								onClick: () => action.onClick(row),
+							}))}
+						/>
+					) : null;
+				},
+			})
+		: props.columns;
 
 	return (
 		<>

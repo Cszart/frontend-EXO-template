@@ -91,6 +91,7 @@ const ButtonContent: React.FC<
 				'group flex items-center justify-center border rounded-lg px-4 py-2',
 				'outline-none transition-colors duration-200',
 				'focus:outline-none disabled:cursor-not-allowed disabled:opacity-30',
+				'focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2',
 				className
 			)}
 		>

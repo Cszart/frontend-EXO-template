@@ -18,6 +18,7 @@ import { CypressI } from 'interfaces/cypress';
 
 export interface DropdownProps {
 	buttonContent: string | JSX.Element;
+	buttonLabel?: string;
 	showChevronDownIcon?: boolean;
 	items?: Option[];
 	customItems?: JSX.Element;
@@ -42,6 +43,7 @@ export const Dropdown: React.FC<DropdownProps & CypressI> = ({
 	return (
 		<Menu data-cy={props.dataCY} as="div" className="relative w-fit">
 			<MenuButton
+				aria-label={props.buttonLabel}
 				data-cy={`${props.dataCY}-button`}
 				className={clsx(
 					'flex justify-center items-center',
@@ -69,8 +71,9 @@ export const Dropdown: React.FC<DropdownProps & CypressI> = ({
 			>
 				<MenuItems
 					as="div"
+					anchor="bottom end"
 					className={clsx(
-						'absolute right-0 mt-1 z-50 min-w-[100px]',
+						'z-50 mt-1 min-w-[100px]',
 						'origin-top-right shadow-lg',
 						'focus:outline-none',
 						classNameMenuItems

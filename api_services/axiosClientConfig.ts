@@ -1,67 +1,49 @@
 import axios from 'axios';
-import { AuthSession } from 'interfaces';
-import { getSession, signIn } from 'next-auth/react';
+import AppRoutes from 'const/routes';
+import { signOut } from 'next-auth/react';
+import { signInDestination } from 'auth/returnTo';
 
-const config = axios.defaults;
-config.baseURL = process.env.NEXT_PUBLIC_API;
-config.headers['Content-Type'] = 'application/json';
+export class ApiError extends Error {
+	constructor(readonly status: number | undefined) {
+		super('The request could not be completed.');
+	}
+}
 
-const client = axios.create(config);
+const client = axios.create({ baseURL: '/api/backend' });
+let redirecting = false;
 
-// Body Interceptor
-client.interceptors.request.use(
-	(config) => {
-		return config;
-	},
-	(error) => Promise.reject(error)
-);
+async function handleAccessFailure(status: number | undefined): Promise<void> {
+	if (
+		typeof window === 'undefined' ||
+		redirecting ||
+		(status !== 401 && status !== 403)
+	)
+		return;
+	redirecting = true;
+
+	if (status === 403) {
+		window.location.replace(AppRoutes.NOT_AUTHORIZED);
+		return;
+	}
+
+	const callbackUrl = window.location.pathname + window.location.search;
+	try {
+		await signOut({ redirect: false });
+	} finally {
+		window.location.replace(signInDestination(callbackUrl, 'expired'));
+	}
+}
 
 client.interceptors.response.use(
-	(response) => {
-		return response;
-	},
-	(error) => Promise.reject(error)
-);
-
-// Auth Herder Interceptor
-client.interceptors.request.use(
-	async (config) => {
-		const session = (await getSession()) as AuthSession;
-		if (session?.accessToken) {
-			config.headers['Authorization'] = `Bearer ${session.accessToken}`;
+	(response) => response.data,
+	(error: unknown) => {
+		const status = axios.isAxiosError(error)
+			? error.response?.status
+			: undefined;
+		if (axios.isAxiosError(error) && error.config?.url !== '/signup') {
+			void handleAccessFailure(status).catch(() => undefined);
 		}
-		return config;
-	},
-	(error) => Promise.reject(error)
-);
-
-// Data Refresh token interceptor
-client.interceptors.response.use(
-	async (response) => {
-		if (response.headers['refresh-token']) {
-			const session = (await getSession()) as AuthSession;
-			signIn('credentials', {
-				refreshToken: response.headers['refresh-token'],
-				redirect: false,
-				oldSession: JSON.stringify(session),
-			});
-		}
-		return response;
-	},
-	(error) => Promise.reject(error)
-);
-
-// Data Response Interceptor
-client.interceptors.response.use(
-	(response) => {
-		return response.data;
-	},
-	(error) => {
-		console.log(error);
-		return Promise.reject({
-			...error?.response?.data,
-			status: error?.response?.status,
-		});
+		throw new ApiError(status);
 	}
 );
 
